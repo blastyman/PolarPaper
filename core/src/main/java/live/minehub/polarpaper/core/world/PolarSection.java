@@ -160,7 +160,6 @@ public record PolarSection(boolean empty, String[] blockPalette, long @Nullable 
 
         BiomeStrategy sharedBiomes = biomeStrategy(registry);
         Strategy<Holder<Biome>> biomeStrategy = sharedBiomes.strategy();
-        PalettedContainer<Holder<Biome>> biomes = new PalettedContainer<>(orThrow, biomeStrategy, biomeHolderPalette);
 
         int bitsPerBlockEntry = Mth.ceillog2(blockPalette.length);
         int longBitsPerBlockEntry = bitsPerBlockEntry;
@@ -174,7 +173,15 @@ public record PolarSection(boolean empty, String[] blockPalette, long @Nullable 
             longBitsPerBiomeEntry = PaletteUtil.getBitsForData(biomePalette.length, biomeData.length, biomeStrategy.entryCount());
         }
 
-        biomes.data = getPalettedContainer(biomeHolderPalette, biomeData, bitsPerBiomeEntry, longBitsPerBiomeEntry, biomeStrategy, sharedBiomes.ids()::getId);
+        // A section of one biome is made like an empty one's, so a server that shares single value data, as Titan
+        // does, can give every such section the same data instead of a set of its own
+        PalettedContainer<Holder<Biome>> biomes;
+        if (biomeData == null || biomeData.length == 0 || bitsPerBiomeEntry == 0) {
+            biomes = new PalettedContainer<>(biomeHolderPalette[0], biomeStrategy, null);
+        } else {
+            biomes = new PalettedContainer<>(orThrow, biomeStrategy, biomeHolderPalette);
+            biomes.data = getPalettedContainer(biomeHolderPalette, biomeData, bitsPerBiomeEntry, longBitsPerBiomeEntry, biomeStrategy, sharedBiomes.ids()::getId);
+        }
         states.data = getPalettedContainer(materialPalette, blockData, bitsPerBlockEntry, longBitsPerBlockEntry, blockStrategy, Block.BLOCK_STATE_REGISTRY::getId);
 
         try {
